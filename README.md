@@ -1,58 +1,44 @@
-# Smart Restaurant Management System (Frontend)
+# Restaurant Backend (Assignment 2)
 
-This is my SODV2201 Assignment 1 project. It is the React frontend for a
-restaurant website where customers can browse the menu, order food, book
-tables, and chat with a simple assistant. There is also an admin dashboard.
-
-There is no backend yet. All the data is stored in React state, so it resets
-when you refresh the page. The backend is coming in Assignment 2.
-
-## Features
-
-**Customer side**
-- Menu with search, category filter, dietary filter, and max price
-- Cart with add, remove, and quantity buttons
-- Checkout with pickup or delivery, simulated payment, and order confirmation
-- My Orders page that shows live order status
-- Reservation form for regular tables, birthdays, and corporate events
-- My Reservations page where customers can see status and cancel
-- Chat assistant (simulated AI that matches keywords to answers)
-
-**Admin side**
-- Login (fake password, frontend only)
-- Add, edit, and delete menu items
-- Change order status (Preparing, Ready, Delivered)
-- Approve or cancel reservations
-
-## Built with
-- React (Vite)
-- React Router
-- Context API and useState for state
-- Plain CSS
+This is the backend for my Smart Restaurant Management System. It is built
+with Node.js, Express, and a MySQL database.
 
 ## How to run it
-1. Install Node.js
-2. Clone this repo and open the folder
-3. Run `npm install`
-4. Run `npm run dev`
-5. Open the link it shows (usually http://localhost:3000)
+1. Install Node.js and MySQL
+2. In MySQL Workbench, create a database called `restaurant_db` with 5 tables:
+   users, menu_items, orders, order_items, reservations
+3. Open a terminal in the `backend` folder and run `npm install`
+4. Make a `.env` file in the `backend` folder with:
+   DB_HOST=localhost
+   DB_USER=root
+   DB_PASSWORD=your_mysql_password
+   DB_NAME=restaurant_db
+   PORT=5000
+   JWT_SECRET=any_long_text
+5. Run `npm run dev`. The server starts on http://localhost:5000
 
-## Admin login
-Go to the Admin page and use the password: `admin123`
+## What it does
+- Users can register and log in. Passwords are hashed with bcrypt.
+- Login gives a JWT token. There are two roles: customer and admin.
+- Admins can add, edit, and delete menu items. Everyone can view the menu.
+- Customers can place orders. The server works out the total from the
+  database prices, so the price can't be faked.
+- Admins can change an order's status (Preparing, Ready, Delivered).
+- Customers can make reservations. The server stops double booking
+  (10 tables, open 11:00 to 22:00).
+- Birthday and corporate events use the reservation type and notes.
+- Every route checks the input and returns clear errors.
 
-## Folder structure
-- `src/pages` - one file per page
-- `src/components` - Navbar and MenuItem card
-- `src/context` - shared state for cart, orders, and menu
-- `src/data` - hardcoded menu items and chat answers
+## Main endpoints
+- POST /api/users/register and /api/users/login
+- GET /api/menu (anyone), POST/PUT/DELETE /api/menu (admin only)
+- POST /api/orders, GET /api/orders, PUT /api/orders/:id/status (admin)
+- POST /api/reservations, GET /api/reservations, PUT /api/reservations/:id/cancel
 
-## Things I know are limited
-- Data resets on refresh (no database yet)
-- The admin password is fake and not secure
-- My Orders shows all orders from the session, since there are no customer accounts yet
-- The chat only matches keywords, so it can miss some questions
-- Payment and delivery are simulated
+## Security
+- Customers only see their own orders and reservations.
+- The `.env` file is in `.gitignore`, so my password is not on GitHub.
 
-## What's next
-Assignment 2 will add a Node and Express backend with a database, real login,
-and reservation checks.
+## How I tested it
+I used Postman to test every route, including wrong input like a quantity
+of 0, a negative price, a past date, and a short password.
