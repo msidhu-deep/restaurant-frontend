@@ -1,22 +1,19 @@
-// MenuItem card - shows one menu item
+// MenuItem card - shows one menu item from the database
 import { useCart } from "../context/CartContext";
 
 function MenuItem({ item }) {
-  // grab addToCart from the cart context
   const { addToCart } = useCart();
 
   return (
     <div className="menu-card">
       <h3>{item.name}</h3>
       <p>{item.description}</p>
-      <p>Ingredients: {item.ingredients.join(", ")}</p>
+      <p>Ingredients: {item.ingredients}</p>
 
-      {/* only show dietary tags if the item has any */}
-      {item.dietary.length > 0 && <p>Dietary: {item.dietary.join(", ")}</p>}
+      {/* only show dietary if the item has any */}
+      {item.dietary && <p>Dietary: {item.dietary}</p>}
 
-      <p>${item.price.toFixed(2)}</p>
-
-      {/* clicking calls addToCart with this item */}
+      <p>${Number(item.price).toFixed(2)}</p>
       <button onClick={() => addToCart(item)}>Add to Cart</button>
     </div>
   );

@@ -1,12 +1,8 @@
-// Reservations page - book a table or event
+// Reservations page - book a table or event through the backend
 import { useState } from "react";
-import { useOrders } from "../context/OrdersContext";
+import { api } from "../api";
 
 function Reservations() {
-  // addReservation sends the booking to the shared storage (admin will see it)
-  const { addReservation } = useOrders();
-
-  // one state for each form field
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
@@ -14,61 +10,55 @@ function Reservations() {
   const [type, setType] = useState("regular");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
-
-  // holds the reservation after it's booked (null = not booked yet)
   const [booking, setBooking] = useState(null);
 
-  function handleSubmit(e) {
-    // stop the page from reloading
+  async function handleSubmit(e) {
     e.preventDefault();
 
-    // check required fields
     if (name.trim() === "" || date === "" || time === "") {
       setError("Please fill in your name, date, and time.");
       return;
     }
 
-    // date can't be in the past
-    const today = new Date().toISOString().split("T")[0];
-    if (date < today) {
-      setError("Please pick a date that is today or later.");
-      return;
-    }
-
-    // guests must be at least 1
-    if (Number(guests) < 1) {
-      setError("Number of guests must be at least 1.");
-      return;
-    }
-
     setError("");
 
-    // make the reservation object
-    const reservation = {
-      id: Date.now(),
-      name,
-      date,
-      time,
-      guests: Number(guests),
-      type,
-      notes,
-      status: "Pending",
-    };
+    try {
+      const data = await api("/reservations", "POST", {
+        name,
+        reservation_date: date,
+        reservation_time: time,
+        guests: Number(guests),
+        type,
+        notes,
+      });
 
-    addReservation(reservation);
-    setBooking(reservation);
+      setBooking({
+        name,
+        date,
+        time,
+        guests,
+        type,
+        notes,
+        table: data.table_number,
+        status: "Pending",
+      });
+    } catch (err) {
+      // the backend checks dates, hours, and double booking
+      setError(err.message);
+    }
   }
 
-  // booked - show confirmation
   if (booking) {
     return (
       <div>
         <h1>Reservation Confirmed!</h1>
         <p>Name: {booking.name}</p>
-        <p>Date: {booking.date}</p>
-        <p>Time: {booking.time}</p>
+        <p>
+          Date: {booking.date} at {booking.time}
+        </p>
         <p>Guests: {booking.guests}</p>
         <p>Type: {booking.type}</p>
+        <p>Table: {booking.table}</p>
         {booking.notes && <p>Notes: {booking.notes}</p>}
         <p>Status: {booking.status}</p>
         <button onClick={() => setBooking(null)}>
@@ -129,7 +119,6 @@ function Reservations() {
           </select>
         </div>
 
-        {/* notes box only shows for special events */}
         {type !== "regular" && (
           <div>
             <label>Special requirements: </label>
@@ -141,8 +130,7 @@ function Reservations() {
           </div>
         )}
 
-        {/* error message if something is wrong */}
-        {error && <p>{error}</p>}
+        {error && <p className="error">{error}</p>}
 
         <button type="submit">Book Now</button>
       </form>

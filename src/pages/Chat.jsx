@@ -1,54 +1,39 @@
-// Chat page
+// Chat page - talks to the AI menu assistant on the backend
 import { useState } from "react";
-import chatData from "../data/chatData";
+import { api } from "../api";
 
 function Chat() {
-  // list of messages shown on screen
   const [messages, setMessages] = useState([
     {
       sender: "bot",
-      text: "Hi! Ask me about specials, vegetarian meals, or desserts.",
+      text: 'Hi! Ask me about specials, vegetarian meals, desserts, ingredients, or "something under $15".',
     },
   ]);
-  // what the user is typing
   const [input, setInput] = useState("");
 
-  // find the answer that matches the user's message
-  function getReply(text) {
-    const lower = text.toLowerCase();
-
-    for (const item of chatData) {
-      // check if any keyword is in the message
-      const found = item.keywords.some((word) => lower.includes(word));
-      if (found) {
-        return item.answer;
-      }
-    }
-
-    // nothing matched
-    return "Sorry, I don't know that one. Try asking about specials or vegetarian meals.";
-  }
-
-  function handleSend(e) {
-    // stop the page from reloading
+  async function handleSend(e) {
     e.preventDefault();
-
-    // ignore empty messages
     if (input.trim() === "") return;
 
     const userMessage = { sender: "user", text: input };
-    const botMessage = { sender: "bot", text: getReply(input) };
-
-    // add both messages to the list
-    setMessages([...messages, userMessage, botMessage]);
+    setMessages((old) => [...old, userMessage]);
     setInput("");
+
+    try {
+      const data = await api("/chat", "POST", { message: userMessage.text });
+      setMessages((old) => [...old, { sender: "bot", text: data.reply }]);
+    } catch (err) {
+      setMessages((old) => [
+        ...old,
+        { sender: "bot", text: "Sorry, something went wrong: " + err.message },
+      ]);
+    }
   }
 
   return (
     <div>
       <h1>Chat Assistant</h1>
 
-      {/* show every message */}
       <div>
         {messages.map((msg, index) => (
           <p key={index}>
@@ -58,7 +43,6 @@ function Chat() {
         ))}
       </div>
 
-      {/* message box and send button */}
       <form onSubmit={handleSend}>
         <input
           type="text"

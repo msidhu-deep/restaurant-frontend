@@ -1,13 +1,15 @@
-// Cart page - shows items, checkout with fake payment, and order confirmation
+// Cart page - cart, checkout with fake payment, sends the order to the backend
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
-import { useOrders } from "../context/OrdersContext";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../api";
 
 function Cart() {
   const { cart, removeFromCart, updateQuantity, clearCart, total } = useCart();
-  const { addOrder } = useOrders();
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
-  // form state
   const [orderType, setOrderType] = useState("pickup");
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("card");
@@ -16,30 +18,31 @@ function Cart() {
   const [expiry, setExpiry] = useState("");
   const [cvv, setCvv] = useState("");
   const [error, setError] = useState("");
-
-  // holds the order after it's placed (null = not placed yet)
   const [placedOrder, setPlacedOrder] = useState(null);
 
-  function handlePlaceOrder() {
-    // delivery needs an address
+  async function handlePlaceOrder() {
+    // must be logged in to order
+    if (!user) {
+      navigate("/login");
+      return;
+    }
+
     if (orderType === "delivery" && address.trim() === "") {
       setError("Please enter a delivery address.");
       return;
     }
 
-    // card payment needs valid (fake) card details
+    // fake card check (details are never sent or saved)
     if (paymentMethod === "card") {
       if (cardName.trim() === "") {
         setError("Please enter the name on the card.");
         return;
       }
-      // remove spaces, then check it is exactly 16 digits
       const digits = cardNumber.replace(/\s/g, "");
       if (!/^\d{16}$/.test(digits)) {
         setError("Card number must be 16 digits.");
         return;
       }
-      // expiry like 08/28
       if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) {
         setError("Expiry must look like MM/YY, for example 08/28.");
         return;
@@ -52,23 +55,29 @@ function Cart() {
 
     setError("");
 
-    // make the order object
-    const order = {
-      id: Date.now(),
-      items: cart,
-      total: total,
-      type: orderType,
-      address: address,
-      payment: paymentMethod,
-      status: "Preparing",
-    };
+    try {
+      // send the order to the backend
+      const data = await api("/orders", "POST", {
+        items: cart.map((c) => ({ menu_item_id: c.id, quantity: c.quantity })),
+        order_type: orderType,
+        address: address,
+        payment_method: paymentMethod,
+      });
 
-    addOrder(order);
-    setPlacedOrder(order);
-    clearCart();
+      setPlacedOrder({
+        id: data.id,
+        total: data.total,
+        type: orderType,
+        address: address,
+        payment: paymentMethod,
+        status: "Preparing",
+      });
+      clearCart();
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
-  // order placed - show confirmation (must be checked before the empty cart)
   if (placedOrder) {
     return (
       <div>
@@ -80,12 +89,12 @@ function Cart() {
         )}
         <p>Payment: {placedOrder.payment}</p>
         <p>Status: {placedOrder.status}</p>
-        <p>Total: ${placedOrder.total.toFixed(2)}</p>
+        <p>Total: ${Number(placedOrder.total).toFixed(2)}</p>
+        <button onClick={() => navigate("/my-orders")}>Track My Orders</button>
       </div>
     );
   }
 
-  // if cart is empty, show a message instead
   if (cart.length === 0) {
     return (
       <div>
@@ -99,13 +108,11 @@ function Cart() {
     <div>
       <h1>Your Cart</h1>
 
-      {/* one row per cart item */}
       {cart.map((item) => (
         <div key={item.id} className="cart-row">
           <h3>{item.name}</h3>
           <p>${item.price.toFixed(2)} each</p>
 
-          {/* minus, quantity, plus buttons */}
           <button onClick={() => updateQuantity(item.id, item.quantity - 1)}>
             -
           </button>
@@ -121,7 +128,6 @@ function Cart() {
 
       <h2>Total: ${total.toFixed(2)}</h2>
 
-      {/* pickup or delivery */}
       <h3>How do you want your order?</h3>
       <label>
         <input
@@ -142,7 +148,6 @@ function Cart() {
         Delivery
       </label>
 
-      {/* address box only shows for delivery */}
       {orderType === "delivery" && (
         <div>
           <input
@@ -154,7 +159,6 @@ function Cart() {
         </div>
       )}
 
-      {/* payment method */}
       <h3>Payment method</h3>
       <label>
         <input
@@ -175,7 +179,6 @@ function Cart() {
         Pay at {orderType === "delivery" ? "delivery" : "pickup"}
       </label>
 
-      {/* card boxes only show for card payment */}
       {paymentMethod === "card" && (
         <div>
           <p>This is a demo. Do not enter a real card number.</p>
@@ -206,8 +209,7 @@ function Cart() {
         </div>
       )}
 
-      {/* error message if something is missing */}
-      {error && <p>{error}</p>}
+      {error && <p className="error">{error}</p>}
 
       <button onClick={handlePlaceOrder}>Place Order</button>
     </div>

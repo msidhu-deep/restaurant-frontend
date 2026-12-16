@@ -1,47 +1,60 @@
-// MyOrders page - customer sees their orders and live status
-import { useOrders } from "../context/OrdersContext";
+// MyOrders page - loads the logged in user's orders from the backend
+import { useState, useEffect } from "react";
+import { api } from "../api";
 
 function MyOrders() {
-  // same shared list the admin changes
-  const { orders } = useOrders();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // empty state
-  if (orders.length === 0) {
-    return (
-      <div>
-        <h1>My Orders</h1>
-        <p>You have no orders yet. Go to the Menu to order something!</p>
-      </div>
-    );
+  async function loadOrders() {
+    try {
+      const data = await api("/orders");
+      setOrders(data);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }
+
+  useEffect(() => {
+    loadOrders();
+  }, []);
 
   return (
     <div>
       <h1>My Orders</h1>
+      <button onClick={loadOrders}>Refresh</button>
 
-      {/* one box per order */}
+      {loading && <p>Loading...</p>}
+      {error && <p className="error">{error}</p>}
+      {!loading && !error && orders.length === 0 && (
+        <p>You have no orders yet. Go to the Menu to order something!</p>
+      )}
+
       {orders.map((order) => (
         <div key={order.id} className="order-box">
-          <p>Order #{order.id}</p>
-          <p>Type: {order.type}</p>
-          {order.type === "delivery" && <p>Address: {order.address}</p>}
+          <p>
+            Order #{order.id} ({order.created_at})
+          </p>
+          <p>Type: {order.order_type}</p>
+          {order.order_type === "delivery" && <p>Address: {order.address}</p>}
 
           <ul>
             {order.items.map((item) => (
-              <li key={item.id}>
+              <li key={item.menu_item_id}>
                 {item.name} x {item.quantity}
               </li>
             ))}
           </ul>
 
-          <p>Total: ${order.total.toFixed(2)}</p>
-
-          {/* status changes when the admin updates it */}
+          <p>Total: ${Number(order.total).toFixed(2)}</p>
           <p>
             <strong>Status: {order.status}</strong>
           </p>
 
-          {/* friendly message when it's ready */}
           {order.status === "Ready" && <p>Your order is ready! 🎉</p>}
         </div>
       ))}

@@ -1,17 +1,12 @@
-// Admin page - fake login, then manage orders, reservations, and menu
-import { useState } from "react";
-import { useOrders } from "../context/OrdersContext";
-import { useMenu } from "../context/MenuContext";
+// Admin page - manage menu, orders, and reservations through the backend
+import { useState, useEffect } from "react";
+import { api } from "../api";
 
 function Admin() {
-  const { orders, reservations, updateOrderStatus, updateReservationStatus } =
-    useOrders();
-  const { menuItems, addMenuItem, updateMenuItem, deleteMenuItem } = useMenu();
-
-  // login state
-  const [password, setPassword] = useState("");
-  const [loggedIn, setLoggedIn] = useState(false);
-  const [error, setError] = useState("");
+  const [menu, setMenu] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [reservations, setReservations] = useState([]);
+  const [message, setMessage] = useState("");
 
   // menu form state
   const [name, setName] = useState("");
@@ -20,22 +15,31 @@ function Admin() {
   const [ingredients, setIngredients] = useState("");
   const [price, setPrice] = useState("");
   const [dietary, setDietary] = useState("");
-  const [editingId, setEditingId] = useState(null); // null = adding, number = editing
+  const [available, setAvailable] = useState(true);
+  const [editingId, setEditingId] = useState(null); // null = adding
   const [formError, setFormError] = useState("");
 
-  function handleLogin(e) {
-    e.preventDefault();
-
-    // fake password - just for the frontend assignment
-    if (password === "admin123") {
-      setLoggedIn(true);
-      setError("");
-    } else {
-      setError("Wrong password.");
+  // load everything from the backend
+  async function loadAll() {
+    try {
+      const [m, o, r] = await Promise.all([
+        api("/menu"),
+        api("/orders"),
+        api("/reservations"),
+      ]);
+      setMenu(m);
+      setOrders(o);
+      setReservations(r);
+      setMessage("");
+    } catch (err) {
+      setMessage(err.message);
     }
   }
 
-  // clear the form and go back to "add" mode
+  useEffect(() => {
+    loadAll();
+  }, []);
+
   function resetForm() {
     setName("");
     setCategory("Starters");
@@ -43,22 +47,14 @@ function Admin() {
     setIngredients("");
     setPrice("");
     setDietary("");
+    setAvailable(true);
     setEditingId(null);
     setFormError("");
   }
 
-  // turn "a, b, c" into ["a", "b", "c"]
-  function splitList(text) {
-    return text
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => s !== "");
-  }
-
-  function handleMenuSubmit(e) {
+  async function handleMenuSubmit(e) {
     e.preventDefault();
 
-    // validation
     if (name.trim() === "" || description.trim() === "") {
       setFormError("Please fill in the name and description.");
       return;
@@ -69,63 +65,127 @@ function Admin() {
     }
 
     const item = {
-      name: name.trim(),
+      name,
       category,
-      description: description.trim(),
-      ingredients: splitList(ingredients),
+      description,
+      ingredients,
       price: Number(price),
-      dietary: splitList(dietary),
+      dietary,
+      available,
     };
 
-    if (editingId === null) {
-      addMenuItem(item);
-    } else {
-      updateMenuItem(editingId, item);
+    try {
+      if (editingId === null) {
+        await api("/menu", "POST", item);
+      } else {
+        await api("/menu/" + editingId, "PUT", item);
+      }
+      resetForm();
+      loadAll();
+    } catch (err) {
+      setFormError(err.message);
     }
-
-    resetForm();
   }
 
-  // fill the form with an item so it can be edited
+  // fill the form so an item can be edited
   function handleEdit(item) {
     setEditingId(item.id);
     setName(item.name);
     setCategory(item.category);
     setDescription(item.description);
-    setIngredients(item.ingredients.join(", "));
+    setIngredients(item.ingredients || "");
     setPrice(item.price);
-    setDietary(item.dietary.join(", "));
+    setDietary(item.dietary || "");
+    setAvailable(Boolean(item.available));
     setFormError("");
   }
 
-  // not logged in - show the login form only
-  if (!loggedIn) {
-    return (
-      <div>
-        <h1>Admin Login</h1>
-        <form onSubmit={handleLogin}>
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <button type="submit">Login</button>
-        </form>
-        {error && <p>{error}</p>}
-      </div>
-    );
+  async function handleDelete(id) {
+    try {
+      await api("/menu/" + id, "DELETE");
+      loadAll();
+    } catch (err) {
+      setMessage(err.message);
+    }
   }
 
-  // logged in - show the dashboard
+  // show or hide an item on the customer menu
+  async function toggleAvailable(item) {
+    try {
+      await api("/menu/" + item.id, "PUT", {
+        name: item.name,
+        category: item.category,
+        description: item.description,
+        ingredients: item.ingredients,
+        price: item.price,
+        dietary: item.dietary,
+        available: !item.available,
+      });
+      loadAll();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
+  async function changeOrderStatus(id, status) {
+    try {
+      await api("/orders/" + id + "/status", "PUT", { status });
+      loadAll();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
+  async function changeReservationStatus(id, status) {
+    try {
+      await api("/reservations/" + id + "/status", "PUT", { status });
+      loadAll();
+    } catch (err) {
+      setMessage(err.message);
+    }
+  }
+
+  // simple analytics
+  const revenue = orders.reduce((sum, o) => sum + Number(o.total), 0);
+  const counts = {};
+  orders.forEach((o) => {
+    o.items.forEach((i) => {
+      counts[i.name] = (counts[i.name] || 0) + i.quantity;
+    });
+  });
+  const popular =
+    Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || "None yet";
+
   return (
     <div>
       <h1>Admin Dashboard</h1>
-      <button onClick={() => setLoggedIn(false)}>Logout</button>
+      {message && <p className="error">{message}</p>}
+
+      <h2>Analytics</h2>
+      <div className="stats">
+        <div className="stat">
+          <strong>{orders.length}</strong>
+          <br />
+          Total orders
+        </div>
+        <div className="stat">
+          <strong>${revenue.toFixed(2)}</strong>
+          <br />
+          Revenue
+        </div>
+        <div className="stat">
+          <strong>{popular}</strong>
+          <br />
+          Most popular item
+        </div>
+        <div className="stat">
+          <strong>{reservations.length}</strong>
+          <br />
+          Reservations
+        </div>
+      </div>
 
       <h2>Manage Menu</h2>
-
-      {/* form changes between add and edit mode */}
       <h3>{editingId === null ? "Add New Item" : "Edit Item"}</h3>
       <form onSubmit={handleMenuSubmit}>
         <div>
@@ -136,7 +196,6 @@ function Admin() {
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-
         <div>
           <label>Category: </label>
           <select
@@ -149,7 +208,6 @@ function Admin() {
             <option value="Beverages">Beverages</option>
           </select>
         </div>
-
         <div>
           <label>Description: </label>
           <input
@@ -158,16 +216,14 @@ function Admin() {
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
-
         <div>
-          <label>Ingredients (separate with commas): </label>
+          <label>Ingredients (commas): </label>
           <input
             type="text"
             value={ingredients}
             onChange={(e) => setIngredients(e.target.value)}
           />
         </div>
-
         <div>
           <label>Price: </label>
           <input
@@ -177,7 +233,6 @@ function Admin() {
             onChange={(e) => setPrice(e.target.value)}
           />
         </div>
-
         <div>
           <label>Dietary (vegetarian, vegan, gluten-free): </label>
           <input
@@ -186,14 +241,22 @@ function Admin() {
             onChange={(e) => setDietary(e.target.value)}
           />
         </div>
+        <div>
+          <label>
+            <input
+              type="checkbox"
+              checked={available}
+              onChange={(e) => setAvailable(e.target.checked)}
+            />
+            Available
+          </label>
+        </div>
 
-        {formError && <p>{formError}</p>}
+        {formError && <p className="error">{formError}</p>}
 
         <button type="submit">
           {editingId === null ? "Add Item" : "Save Changes"}
         </button>
-
-        {/* cancel button only shows while editing */}
         {editingId !== null && (
           <button type="button" onClick={resetForm}>
             Cancel Edit
@@ -201,45 +264,45 @@ function Admin() {
         )}
       </form>
 
-      {/* list of current menu items with edit and delete */}
       <h3>Current Menu Items</h3>
-      {menuItems.length === 0 && <p>No menu items.</p>}
-      {menuItems.map((item) => (
+      {menu.map((item) => (
         <div key={item.id} className="menu-row">
           <p>
-            {item.name} ({item.category}) - ${item.price.toFixed(2)}
+            {item.name} ({item.category}) - ${Number(item.price).toFixed(2)}
+            {!item.available && " - HIDDEN"}
           </p>
           <button onClick={() => handleEdit(item)}>Edit</button>
-          <button onClick={() => deleteMenuItem(item.id)}>Delete</button>
+          <button onClick={() => toggleAvailable(item)}>
+            {item.available ? "Hide" : "Show"}
+          </button>
+          <button onClick={() => handleDelete(item.id)}>Delete</button>
         </div>
       ))}
 
       <h2>Orders</h2>
       {orders.length === 0 && <p>No orders yet.</p>}
-
-      {/* one box per order */}
       {orders.map((order) => (
         <div key={order.id} className="order-box">
-          <p>Order #{order.id}</p>
-          <p>Type: {order.type}</p>
-          {order.type === "delivery" && <p>Address: {order.address}</p>}
-
-          {/* list the items in the order */}
+          <p>
+            Order #{order.id} (customer id {order.user_id})
+          </p>
+          <p>
+            Type: {order.order_type} | Payment: {order.payment_method}
+          </p>
+          {order.order_type === "delivery" && <p>Address: {order.address}</p>}
           <ul>
             {order.items.map((item) => (
-              <li key={item.id}>
+              <li key={item.menu_item_id}>
                 {item.name} x {item.quantity}
               </li>
             ))}
           </ul>
+          <p>Total: ${Number(order.total).toFixed(2)}</p>
 
-          <p>Total: ${order.total.toFixed(2)}</p>
-
-          {/* dropdown to change the status */}
           <label>Status: </label>
           <select
             value={order.status}
-            onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+            onChange={(e) => changeOrderStatus(order.id, e.target.value)}
           >
             <option value="Preparing">Preparing</option>
             <option value="Ready">Ready</option>
@@ -250,23 +313,23 @@ function Admin() {
 
       <h2>Reservations</h2>
       {reservations.length === 0 && <p>No reservations yet.</p>}
-
-      {/* one box per reservation */}
       {reservations.map((res) => (
         <div key={res.id} className="reservation-box">
           <p>Name: {res.name}</p>
           <p>
-            Date: {res.date} at {res.time}
+            Date: {res.reservation_date} at {res.reservation_time.slice(0, 5)}
           </p>
-          <p>Guests: {res.guests}</p>
+          <p>
+            Guests: {res.guests} (table {res.table_number})
+          </p>
           <p>Type: {res.type}</p>
           {res.notes && <p>Notes: {res.notes}</p>}
           <p>Status: {res.status}</p>
 
-          <button onClick={() => updateReservationStatus(res.id, "Approved")}>
+          <button onClick={() => changeReservationStatus(res.id, "Approved")}>
             Approve
           </button>
-          <button onClick={() => updateReservationStatus(res.id, "Cancelled")}>
+          <button onClick={() => changeReservationStatus(res.id, "Cancelled")}>
             Cancel
           </button>
         </div>
