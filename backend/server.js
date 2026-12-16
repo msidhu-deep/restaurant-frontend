@@ -8,6 +8,7 @@ const menuRoutes = require("./routes/menu");
 const userRoutes = require("./routes/users");
 const orderRoutes = require("./routes/orders");
 const reservationRoutes = require("./routes/reservations");
+const chatRoutes = require("./routes/chat");
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use("/api/menu", menuRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/reservations", reservationRoutes);
+app.use("/api/chat", chatRoutes);
 
 // unknown URL
 app.use((req, res) => {
