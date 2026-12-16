@@ -1,30 +1,22 @@
-# Restaurant Backend (Assignment 2)
+# Smart Restaurant Management System
 
-This is the backend for my Smart Restaurant Management System. It is built
-with Node.js, Express, and a MySQL database.
+This is my final project for SODV2201. It is a full-stack restaurant website.
+The frontend is built with React, the backend with Node.js and Express, and
+the data is stored in a MySQL database.
 
-## What it does
-- Users can register and log in. Passwords are hashed with bcrypt.
-- Login gives a JWT token. There are two roles: customer and admin.
-- Admins can add, edit, and delete menu items. Everyone can view the menu.
-- Customers can place orders. The server works out the total from the
-  database prices, so the price can't be faked.
-- Admins can change an order's status (Preparing, Ready, Delivered).
-- Customers can make reservations. The server stops double booking
-  (10 tables, open 11:00 to 22:00).
-- Birthday and corporate events use the reservation type and notes.
-- Every route checks the input and returns clear errors.
+Customers can browse the menu, order food, book tables, and chat with an
+assistant. Admins can manage the menu, orders, and reservations.
 
-## Main endpoints
-- POST /api/users/register and /api/users/login
-- GET /api/menu (anyone), POST/PUT/DELETE /api/menu (admin only)
-- POST /api/orders, GET /api/orders, PUT /api/orders/:id/status (admin)
-- POST /api/reservations, GET /api/reservations, PUT /api/reservations/:id/cancel
 
-## Security
-- Customers only see their own orders and reservations.
-- The `.env` file is in `.gitignore`, so my password is not on GitHub.
+## How to run it
 
-## How I tested it
-I used Postman to test every route, including wrong input like a quantity
-of 0, a negative price, a past date, and a short password.
+**1. Database**
+1. Install MySQL and open MySQL Workbench.
+2. Create a database called `restaurant_db`.
+3. Create 5 tables: `users`, `menu_items`, `orders`, `order_items`,
+   `reservations`.
+4. Add a few rows to `menu_items` so the menu is not empty.
+
+**2. Backend**
+1. Open a terminal in the `backend` folder and run `npm install`.
+2. Make a file called `.env` in the `backend` folder:
